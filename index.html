@@ -393,6 +393,13 @@ body.idle .dock, body.clean .dock { opacity: 0; transform: translate(-50%, 18px)
 .swatch:hover { transform: scale(1.12); }
 .swatch.on { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25), 0 0 0 2px var(--ui-bg-solid), 0 0 0 3.5px #fff; }
 
+.vseg { display: inline-flex; flex-shrink: 0; background: rgba(255, 255, 255, .06); border-radius: 11px; padding: 3px; }
+.vseg button {
+  height: 30px; border: 0; background: transparent; color: var(--ui-dim); font: inherit; font-size: 12.5px; font-weight: 600;
+  padding: 0 12px; border-radius: 8px; cursor: pointer; transition: background .15s, color .15s;
+}
+.vseg button:hover { color: var(--ui-fg); }
+.vseg button.on { background: var(--accent); color: #fff; }
 .url { position: relative; display: flex; align-items: center; flex: 0 1 auto; min-width: 0; }
 .url > svg { position: absolute; left: 10px; width: 16px; height: 16px; color: var(--ui-dim); pointer-events: none; }
 .url input {
@@ -561,6 +568,10 @@ kbd {
     <svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="8" height="16" rx="2"/><rect x="13.5" y="4" width="8" height="16" rx="2"/></svg>
   </button>
   <span class="sep"></span>
+  <div class="vseg" role="group" aria-label="App version">
+    <button type="button" data-act="verCurrent" data-tip="Current app  V">Current</button>
+    <button type="button" data-act="verNext" data-tip="New app  V">New</button>
+  </div>
   <form class="url" id="urlForm" autocomplete="off">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3C9.5 5.6 8.2 8.6 8.2 12s1.3 6.4 3.8 9"/></svg>
     <input id="urlInput" list="urlList" spellcheck="false" aria-label="App URL" />
@@ -649,6 +660,7 @@ kbd {
       <div>Clear drawings <kbd>C</kbd></div>
       <div>Caption <kbd>T</kbd></div>
       <div>Login guide <kbd>G</kbd></div>
+      <div>Current / new app <kbd>V</kbd></div>
       <div>Next background <kbd>B</kbd></div>
       <div>Fit / actual size <kbd>Z</kbd></div>
       <div>Hide toolbar completely <kbd>P</kbd></div>
@@ -754,12 +766,14 @@ kbd {
   // browser reports any other page to us and we can explain it instead.
   function originOf(u) { try { return new URL(u).origin; } catch (_) { return null; } }
   const FRAME_ORIGIN = originOf(S.url);
+  const APP_ORIGINS = [originOf(DEFAULT_URL), originOf(PREVIOUS_URL)];
+  const versionOf = u => originOf(u) === originOf(DEFAULT_URL) ? 'next' : originOf(u) === originOf(PREVIOUS_URL) ? 'current' : null;
   const siteOf = h => (h || '').split('.').slice(-2).join('.');
   const SAME_SITE = !!FRAME_ORIGIN && siteOf(location.hostname) === siteOf(new URL(FRAME_ORIGIN).hostname);
   if (FRAME_ORIGIN && /^https?:/.test(FRAME_ORIGIN)) {
     const csp = document.createElement('meta');
     csp.httpEquiv = 'Content-Security-Policy';
-    csp.content = `frame-src ${FRAME_ORIGIN} https://veesion.io https://*.veesion.com`;
+    csp.content = `frame-src ${FRAME_ORIGIN} ${APP_ORIGINS.join(' ')} https://veesion.io https://*.veesion.com`;
     document.head.append(csp);
   }
   document.addEventListener('securitypolicyviolation', e => {
@@ -780,13 +794,11 @@ kbd {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
     const s = { ...DEFAULTS, ...saved, cap: { ...DEFAULTS.cap, ...(saved.cap || {}) } };
-    // Browsers that last showed the old app move to the new version
-    if (s.url === PREVIOUS_URL) s.url = DEFAULT_URL;
     // Older saves used a white screen with dark status text: switch to the app's look
     if ((saved.v || 0) < STATE_VERSION) { s.band = APP_BG; s.status = 'light'; }
     delete s.fullbleed;
     s.v = STATE_VERSION;
-    s.history = [DEFAULT_URL, ...(s.history || []).filter(u => u !== DEFAULT_URL)].slice(0, 10);
+    s.history = [DEFAULT_URL, PREVIOUS_URL, ...(s.history || []).filter(u => u !== DEFAULT_URL && u !== PREVIOUS_URL)].slice(0, 10);
     const q = new URLSearchParams(location.search);
     if (DEV[q.get('device')])  s.device  = q.get('device');
     if (DEV[q.get('device2')]) s.device2 = q.get('device2');
@@ -949,7 +961,7 @@ kbd {
     body.classList.toggle('glare-on', S.glare);
     body.classList.toggle('labels', S.labels);
     body.classList.toggle('caption-on', S.caption);
-    body.classList.toggle('guide-on', S.guide);
+    body.classList.toggle('guide-on', S.guide && versionOf(S.url) !== 'current');
     body.classList.toggle('status-light', S.status === 'light');
     body.style.setProperty('--band', S.band);
     slots.forEach(s => s.dev.style.setProperty('--band', S.band));
@@ -963,6 +975,8 @@ kbd {
     setOn('[data-act="duo"]', S.duo);
     setOn('[data-act="caption"]', S.caption);
     setOn('.ib[data-act="guide"]', S.guide);
+    setOn('[data-act="verCurrent"]', versionOf(S.url) === 'current');
+    setOn('[data-act="verNext"]', versionOf(S.url) === 'next');
     $$('.seg').forEach(seg => $$('button', seg).forEach(b => b.classList.toggle('on', String(S[seg.dataset.k]) === b.dataset.v)));
     $$('.tog').forEach(t => t.classList.toggle('on', !!S[t.dataset.k]));
     $$('.bgchip').forEach(c => c.classList.toggle('on', c.dataset.v === S.bg));
@@ -1041,6 +1055,8 @@ kbd {
     draw()     { setTool('draw'); },
     caption()  { S.caption = !S.caption; render(); },
     guide()    { S.guide = !S.guide; render(); },
+    verCurrent() { setVersion('current'); },
+    verNext()    { setVersion('next'); },
     settings() { togglePop(); },
     share()    { copyLink(); },
     fullscreen() {
@@ -1073,12 +1089,22 @@ kbd {
 
   $('#guide .x').addEventListener('click', () => actions.guide());
 
+  // ---------- App version (current app vs the new one) ----------
+  function setVersion(v) {
+    const url = v === 'current' ? PREVIOUS_URL : DEFAULT_URL;
+    if (versionOf(S.url) === v) return;
+    S.url = url;
+    slots.forEach((s, i) => { if (i === 0 || S.duo) loadSlot(s, url); });
+    render();
+    toast(v === 'current' ? 'Current app' : 'New app');
+  }
+
   $('#urlForm').addEventListener('submit', e => {
     e.preventDefault();
     const url = normalizeUrl($('#urlInput').value);
     S.url = url;
     S.history = [url, ...S.history.filter(u => u !== url)].slice(0, 10);
-    if (originOf(url) !== FRAME_ORIGIN) {          // new site: reload so the frame guard allows it
+    if (originOf(url) !== FRAME_ORIGIN && !APP_ORIGINS.includes(originOf(url))) {          // new site: reload so the frame guard allows it
       save();
       const q = new URLSearchParams(location.search);
       if (q.has('url')) { q.set('url', url); location.search = q.toString(); } else location.reload();
@@ -1269,7 +1295,8 @@ kbd {
       ArrowRight: () => cycleDevice(1), ArrowLeft: () => cycleDevice(-1),
       o: actions.rotate, '2': actions.duo, r: actions.reload,
       l: actions.laser, d: actions.draw, c: () => { strokes = []; kick(); },
-      t: actions.caption, g: actions.guide, f: actions.fullscreen, '?': actions.help,
+      t: actions.caption, g: actions.guide,
+      v: () => setVersion(versionOf(S.url) === 'current' ? 'next' : 'current'), f: actions.fullscreen, '?': actions.help,
       b: () => { S.bg = BGS[(BGS.indexOf(S.bg) + 1) % BGS.length]; render(); },
       z: () => { S.zoom = S.zoom === 'fit' ? '1' : 'fit'; render(); toast(S.zoom === 'fit' ? 'Fit to window' : 'Actual size'); },
       p: () => { body.classList.toggle('clean'); fit(); toast(body.classList.contains('clean') ? 'Toolbar hidden · P to show' : 'Toolbar shown'); },

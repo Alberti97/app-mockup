@@ -97,6 +97,50 @@ body.caption-on .caption { display: block; }
   margin: 0; white-space: pre-line; text-wrap: pretty;
 }
 
+/* ---------- Login guide ---------- */
+.guide {
+  display: none; position: relative; flex-shrink: 0;
+  width: clamp(250px, 22vw, 340px); padding: 22px 22px 20px;
+  border-radius: 20px; color: var(--page-fg);
+  background: color-mix(in srgb, var(--page-fg) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--page-fg) 12%, transparent);
+  backdrop-filter: blur(14px);
+}
+body.guide-on .guide { display: block; }
+.guide .eyebrow {
+  font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--accent); margin: 0 0 6px;
+}
+.guide h2 { font-size: 21px; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 18px; font-weight: 700; }
+.guide ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: step; }
+.guide li {
+  counter-increment: step; display: grid; grid-template-columns: 26px 1fr; gap: 12px;
+  font-size: 14px; line-height: 1.45; color: var(--page-dim);
+}
+.guide li::before {
+  content: counter(step); width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  background: var(--accent); color: #fff;
+}
+.guide .tap {
+  display: inline-block; margin: 5px 0 0; padding: 5px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+  background: #4f46e5; color: #fff;
+}
+.guide .tap.alt { background: #262c3d; color: #e9ecf3; }
+.guide .or { font-size: 12px; margin: 0 4px; }
+.guide .note {
+  margin: 18px 0 0; padding-top: 14px; font-size: 13px; line-height: 1.45; color: var(--page-dim);
+  border-top: 1px solid color-mix(in srgb, var(--page-fg) 12%, transparent);
+}
+.guide b { color: var(--page-fg); font-weight: 600; }
+.guide .x {
+  position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--page-dim); cursor: pointer; font-size: 18px; line-height: 1;
+}
+.guide .x:hover { background: color-mix(in srgb, var(--page-fg) 10%, transparent); color: var(--page-fg); }
+@media (max-width: 900px) { body.guide-on .guide { display: none; } }
+
 /* ---------- Device ---------- */
 .slot { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .slot[hidden] { display: none; }
@@ -257,6 +301,9 @@ body.status-light .screen { --fg: #fff; }
   background: #4f46e5; color: #fff; font: 600 15px system-ui, -apple-system, sans-serif;
 }
 .blocked button:hover { background: #5b53f0; }
+.blocked button[hidden] { display: none; }
+.blocked .b-signin + .b-back { margin-top: 0; background: rgba(255, 255, 255, .08); }
+.blocked .b-signin + .b-back:hover { background: rgba(255, 255, 255, .14); }
 .spin {
   width: 28px; height: 28px; border-radius: 50%;
   border: 2.5px solid color-mix(in srgb, var(--fg) 12%, transparent);
@@ -454,6 +501,18 @@ kbd {
     <p contenteditable="plaintext-only" spellcheck="false" data-k="body"></p>
   </section>
   <div id="devices"></div>
+  <aside class="guide" id="guide" aria-label="How to log in">
+    <button class="x" type="button" data-act="guide" aria-label="Hide login guide">×</button>
+    <p class="eyebrow">Login guide</p>
+    <h2>How to log in</h2>
+    <ol>
+      <li><div>On the welcome screen, tap<br><span class="tap">I'm already a user</span></div></li>
+      <li><div>Pick how your account was created<br><span class="tap alt">Login with email</span><span class="or">or</span><span class="tap alt">Login with phone number</span></div></li>
+      <li><div>Tap<br><span class="tap alt">Log in with your password</span></div></li>
+      <li><div>Enter your <b>email</b> or <b>phone number</b> and your <b>password</b>, then tap<br><span class="tap">Continue</span></div></li>
+    </ol>
+    <p class="note">Only existing accounts with a password can log in here. Use <b>Chrome</b>, not Safari or a private window. If the phone shows <b>"Sign-in can't open here"</b>, press <b>Back to the app</b> and follow these steps.</p>
+  </aside>
 </main>
 
 <canvas id="ink"></canvas>
@@ -474,8 +533,9 @@ kbd {
             <div class="blocked" role="alert">
               <h2 class="b-title">Sign-in can't open here</h2>
               <p class="b-why">The app went to Veesion's sign-in page (<b>access.veesion.io</b>), which refuses to be shown inside another page.</p>
-              <p>Log in on the app's own screens with an <b>email code</b> or <b>password</b>, in Chrome rather than Safari or a private window. You can also use <b>Explore the demo</b>.</p>
-              <button type="button">Back to the app</button>
+              <p class="b-how">Press <b>Back to the app</b>, then tap <b>I'm already a user</b> → <b>Login with email</b> (or phone number) → <b>Log in with your password</b>. Use Chrome, not Safari or a private window.</p>
+              <button type="button" class="b-signin" hidden>Sign in in a new tab</button>
+              <button type="button" class="b-back">Back to the app</button>
             </div>
             <div class="home"></div>
             <div class="glare"></div>
@@ -519,6 +579,9 @@ kbd {
   <span class="sep"></span>
   <button class="ib" data-act="caption" data-tip="Caption  T" aria-label="Caption">
     <svg viewBox="0 0 24 24"><path d="M4 6h16M4 11h11M4 16h7"/></svg>
+  </button>
+  <button class="ib" data-act="guide" data-tip="Login guide  G" aria-label="Login guide">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.6v.1"/></svg>
   </button>
   <button class="ib" data-act="settings" data-tip="Settings" aria-label="Settings">
     <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
@@ -585,6 +648,7 @@ kbd {
       <div>Draw <kbd>D</kbd></div>
       <div>Clear drawings <kbd>C</kbd></div>
       <div>Caption <kbd>T</kbd></div>
+      <div>Login guide <kbd>G</kbd></div>
       <div>Next background <kbd>B</kbd></div>
       <div>Fit / actual size <kbd>Z</kbd></div>
       <div>Hide toolbar completely <kbd>P</kbd></div>
@@ -677,7 +741,7 @@ kbd {
     url: DEFAULT_URL, history: [DEFAULT_URL, PREVIOUS_URL],
     bg: 'midnight', customBg: '#1b1f2a',
     status: 'light', band: APP_BG, clock: 'live', zoom: 'fit',
-    glare: false, labels: false, autohide: true, caption: false,
+    glare: false, labels: false, autohide: true, caption: false, guide: true,
     cap: { eyebrow: 'Veesion Store', title: 'Live app demo', body: 'Click any line of this caption to edit it.\nThe text is saved in this browser.' },
   };
 
@@ -690,6 +754,8 @@ kbd {
   // browser reports any other page to us and we can explain it instead.
   function originOf(u) { try { return new URL(u).origin; } catch (_) { return null; } }
   const FRAME_ORIGIN = originOf(S.url);
+  const siteOf = h => (h || '').split('.').slice(-2).join('.');
+  const SAME_SITE = !!FRAME_ORIGIN && siteOf(location.hostname) === siteOf(new URL(FRAME_ORIGIN).hostname);
   if (FRAME_ORIGIN && /^https?:/.test(FRAME_ORIGIN)) {
     const csp = document.createElement('meta');
     csp.httpEquiv = 'Content-Security-Policy';
@@ -734,6 +800,7 @@ kbd {
     if (q.has('status')) s.status = q.get('status') === 'light' ? 'light' : 'dark';
     if (q.get('band'))   s.band   = '#' + q.get('band').replace(/^#/, '');
     if (q.has('caption')) s.caption = q.get('caption') === '1';
+    if (q.has('guide'))   s.guide   = q.get('guide') !== '0';
     for (const k of ['eyebrow', 'title', 'body']) if (q.has(k)) s.cap[k] = q.get(k);
     if (!DEV[s.device])  s.device  = DEFAULTS.device;
     if (!DEV[s.device2]) s.device2 = DEFAULTS.device2;
@@ -771,7 +838,15 @@ kbd {
     slot.iframe.addEventListener('load', () => {
       if (slot.iframe.getAttribute('src')) el.classList.add('loaded');
     });
-    $('.blocked button', el).addEventListener('click', () => loadSlot(slot, S.url));
+    $('.b-back', el).addEventListener('click', () => loadSlot(slot, S.url));
+    // On a veesion.io address the phone shares the browser's Veesion login, so
+    // signing in once in a normal tab is enough; elsewhere that login can't be shared.
+    if (SAME_SITE) {
+      const b = $('.b-signin', el);
+      b.hidden = false;
+      b.addEventListener('click', () => window.open(S.url, '_blank'));
+      $('.b-how', el).innerHTML = 'Sign in once in a normal tab, then come back here and press <b>Back to the app</b>. The phone uses that same login.';
+    }
     return slot;
   }
 
@@ -874,6 +949,7 @@ kbd {
     body.classList.toggle('glare-on', S.glare);
     body.classList.toggle('labels', S.labels);
     body.classList.toggle('caption-on', S.caption);
+    body.classList.toggle('guide-on', S.guide);
     body.classList.toggle('status-light', S.status === 'light');
     body.style.setProperty('--band', S.band);
     slots.forEach(s => s.dev.style.setProperty('--band', S.band));
@@ -886,6 +962,7 @@ kbd {
     setOn('[data-act="rotate"]', S.orient === 'landscape');
     setOn('[data-act="duo"]', S.duo);
     setOn('[data-act="caption"]', S.caption);
+    setOn('.ib[data-act="guide"]', S.guide);
     $$('.seg').forEach(seg => $$('button', seg).forEach(b => b.classList.toggle('on', String(S[seg.dataset.k]) === b.dataset.v)));
     $$('.tog').forEach(t => t.classList.toggle('on', !!S[t.dataset.k]));
     $$('.bgchip').forEach(c => c.classList.toggle('on', c.dataset.v === S.bg));
@@ -917,9 +994,11 @@ kbd {
 
     const layoutGap = parseFloat(getComputedStyle($('#layout')).columnGap) || 0;
     const capW = S.caption ? $('#caption').getBoundingClientRect().width + layoutGap : 0;
+    const guideEl = $('#guide');
+    const guideW = getComputedStyle(guideEl).display !== 'none' ? guideEl.getBoundingClientRect().width + layoutGap : 0;
     const labelH = (S.labels || S.duo) ? 40 : 0;
     const shadowH = 30;
-    const availW = window.innerWidth - 64 - capW - (S.duo ? 72 : 0);
+    const availW = window.innerWidth - 64 - capW - guideW - (S.duo ? 72 : 0);
     const availH = window.innerHeight - 20 - reserve - labelH - shadowH;
     const totalW = active.reduce((a, s) => a + s.ow, 0);
     const maxH = Math.max(...active.map(s => s.oh));
@@ -961,6 +1040,7 @@ kbd {
     laser()    { setTool('laser'); },
     draw()     { setTool('draw'); },
     caption()  { S.caption = !S.caption; render(); },
+    guide()    { S.guide = !S.guide; render(); },
     settings() { togglePop(); },
     share()    { copyLink(); },
     fullscreen() {
@@ -990,6 +1070,8 @@ kbd {
   device2Sel.addEventListener('change', () => { swap(() => { S.device2 = device2Sel.value; S.color2 = 0; }); });
   $('#customBg').addEventListener('input', e => { S.customBg = e.target.value; S.bg = 'custom'; render(); });
   $('#bandColor').addEventListener('input', e => { S.band = e.target.value; render(); });
+
+  $('#guide .x').addEventListener('click', () => actions.guide());
 
   $('#urlForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -1035,6 +1117,7 @@ kbd {
     if (S.status !== 'light') q.set('status', S.status);
     if (S.band.toLowerCase() !== APP_BG) q.set('band', S.band.replace('#', ''));
     if (S.duo) { q.set('duo', '1'); q.set('device2', S.device2); q.set('color2', S.color2); }
+    if (!S.guide) q.set('guide', '0');
     if (S.caption) { q.set('caption', '1'); q.set('eyebrow', S.cap.eyebrow); q.set('title', S.cap.title); q.set('body', S.cap.body); }
     const link = location.href.split(/[?#]/)[0] + '?' + q.toString();
     const done = () => toast('Link to this setup copied');
@@ -1186,7 +1269,7 @@ kbd {
       ArrowRight: () => cycleDevice(1), ArrowLeft: () => cycleDevice(-1),
       o: actions.rotate, '2': actions.duo, r: actions.reload,
       l: actions.laser, d: actions.draw, c: () => { strokes = []; kick(); },
-      t: actions.caption, f: actions.fullscreen, '?': actions.help,
+      t: actions.caption, g: actions.guide, f: actions.fullscreen, '?': actions.help,
       b: () => { S.bg = BGS[(BGS.indexOf(S.bg) + 1) % BGS.length]; render(); },
       z: () => { S.zoom = S.zoom === 'fit' ? '1' : 'fit'; render(); toast(S.zoom === 'fit' ? 'Fit to window' : 'Actual size'); },
       p: () => { body.classList.toggle('clean'); fit(); toast(body.classList.contains('clean') ? 'Toolbar hidden · P to show' : 'Toolbar shown'); },

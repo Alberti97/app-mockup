@@ -240,6 +240,23 @@ body.status-light .screen { --fg: #fff; }
   transition: opacity .35s ease;
 }
 .slot.loaded .loading { opacity: 0; pointer-events: none; }
+
+/* Shown when the app leaves for a page that refuses to be embedded (the sign-in site) */
+.blocked {
+  position: absolute; z-index: 6; inset: var(--it) var(--ir) var(--ib) var(--il);
+  display: none; flex-direction: column; justify-content: center; gap: 14px;
+  padding: 0 28px; background: var(--band, #0f141e); color: #e9ecf3;
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.slot.blocked-on .blocked { display: flex; }
+.blocked h2 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.01em; color: #fff; }
+.blocked p { margin: 0; color: #aab2c5; }
+.blocked b { color: #e9ecf3; font-weight: 600; }
+.blocked button {
+  margin-top: 8px; height: 48px; border: 0; border-radius: 14px; cursor: pointer;
+  background: #4f46e5; color: #fff; font: 600 15px system-ui, -apple-system, sans-serif;
+}
+.blocked button:hover { background: #5b53f0; }
 .spin {
   width: 28px; height: 28px; border-radius: 50%;
   border: 2.5px solid color-mix(in srgb, var(--fg) 12%, transparent);
@@ -454,6 +471,12 @@ kbd {
               allow="clipboard-read; clipboard-write; geolocation; camera; microphone; fullscreen"
               referrerpolicy="no-referrer-when-downgrade"></iframe>
             <div class="loading"><span class="spin"></span></div>
+            <div class="blocked" role="alert">
+              <h2 class="b-title">Sign-in can't open here</h2>
+              <p class="b-why">The app went to Veesion's sign-in page (<b>access.veesion.io</b>), which refuses to be shown inside another page.</p>
+              <p>Log in on the app's own screens with an <b>email code</b> or <b>password</b>, in Chrome rather than Safari or a private window. You can also use <b>Explore the demo</b>.</p>
+              <button type="button">Back to the app</button>
+            </div>
             <div class="home"></div>
             <div class="glare"></div>
           </div>
@@ -659,6 +682,34 @@ kbd {
   };
 
   const S = load();
+
+  // ---------- Frame guard ----------
+  // Some pages the app can open refuse to be shown inside another page (Veesion's
+  // sign-in site sends X-Frame-Options: DENY), which leaves a browser error inside
+  // the phone. The mockup only lets the phone show the app's own site, so the
+  // browser reports any other page to us and we can explain it instead.
+  function originOf(u) { try { return new URL(u).origin; } catch (_) { return null; } }
+  const FRAME_ORIGIN = originOf(S.url);
+  if (FRAME_ORIGIN && /^https?:/.test(FRAME_ORIGIN)) {
+    const csp = document.createElement('meta');
+    csp.httpEquiv = 'Content-Security-Policy';
+    csp.content = `frame-src ${FRAME_ORIGIN} https://veesion.io https://*.veesion.com`;
+    document.head.append(csp);
+  }
+  document.addEventListener('securitypolicyviolation', e => {
+    if (!/^(frame|child)-src/.test(e.effectiveDirective)) return;
+    let host = e.blockedURI;
+    try { host = new URL(e.blockedURI).host; } catch (_) {}
+    const signIn = host === 'access.veesion.io';
+    slots.forEach((slot, i) => {
+      if (i > 0 && !S.duo) return;
+      $('.b-title', slot.el).textContent = signIn ? "Sign-in can't open here" : "This page can't open here";
+      $('.b-why', slot.el).innerHTML = signIn
+        ? "The app went to Veesion's sign-in page (<b>access.veesion.io</b>), which refuses to be shown inside another page."
+        : `The app tried to open <b>${host.replace(/[<>&"]/g, '')}</b>, which the mockup can't show inside the phone.`;
+      slot.el.classList.add('blocked-on');
+    });
+  });
   function load() {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
@@ -720,11 +771,12 @@ kbd {
     slot.iframe.addEventListener('load', () => {
       if (slot.iframe.getAttribute('src')) el.classList.add('loaded');
     });
+    $('.blocked button', el).addEventListener('click', () => loadSlot(slot, S.url));
     return slot;
   }
 
   function loadSlot(slot, url) {
-    slot.el.classList.remove('loaded');
+    slot.el.classList.remove('loaded', 'blocked-on');
     slot.iframe.src = url;
     clearTimeout(slot.loadTimer);
     slot.loadTimer = setTimeout(() => slot.el.classList.add('loaded'), 12000);
@@ -944,6 +996,12 @@ kbd {
     const url = normalizeUrl($('#urlInput').value);
     S.url = url;
     S.history = [url, ...S.history.filter(u => u !== url)].slice(0, 10);
+    if (originOf(url) !== FRAME_ORIGIN) {          // new site: reload so the frame guard allows it
+      save();
+      const q = new URLSearchParams(location.search);
+      if (q.has('url')) { q.set('url', url); location.search = q.toString(); } else location.reload();
+      return;
+    }
     slots.forEach((s, i) => { if (i === 0 || S.duo) loadSlot(s, url); });
     $('#urlInput').blur();
     render();

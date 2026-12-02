@@ -240,9 +240,6 @@ body.status-light .screen { --fg: #fff; }
   transition: opacity .35s ease;
 }
 .slot.loaded .loading { opacity: 0; pointer-events: none; }
-/* Full screen: the app runs edge to edge, under the status bar and home indicator */
-body.fullbleed .app { top: 0; left: 0; width: var(--sw); height: var(--sh); }
-body.fullbleed .loading { inset: 0; }
 .spin {
   width: 28px; height: 28px; border-radius: 50%;
   border: 2.5px solid color-mix(in srgb, var(--fg) 12%, transparent);
@@ -252,6 +249,7 @@ body.fullbleed .loading { inset: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .home {
+  display: none;                                  /* hidden: it only covered the app's bottom bar */
   position: absolute; z-index: 9; left: 50%; bottom: 8px; transform: translateX(-50%);
   width: 140px; height: 5px; border-radius: 3px; pointer-events: none;
   background: color-mix(in srgb, var(--fg) 88%, transparent);
@@ -528,7 +526,6 @@ kbd {
     <div class="row"><span>Status bar text</span>
       <div class="seg" data-k="status"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
     </div>
-    <div class="row"><span>App fills the whole screen</span><button class="tog" data-k="fullbleed" aria-label="App fills the whole screen"></button></div>
     <div class="row"><span>Screen colour behind the app</span>
       <div class="colorbox"><input type="color" id="bandColor" aria-label="Screen colour" /></div>
     </div>
@@ -646,6 +643,8 @@ kbd {
   // State (saved in this browser; URL parameters override it)
   // ==========================================================================
   const KEY = 'veesion-device-preview:v2';
+  const APP_BG = '#0f141e';                       // the Veesion app's own background
+  const STATE_VERSION = 3;
   const DEFAULT_URL = 'https://store.next.veesion.io/';
   const PREVIOUS_URL = 'https://store.veesion.io/stores';
   const DEFAULTS = {
@@ -654,8 +653,8 @@ kbd {
     orient: 'portrait', duo: false,
     url: DEFAULT_URL, history: [DEFAULT_URL, PREVIOUS_URL],
     bg: 'midnight', customBg: '#1b1f2a',
-    status: 'dark', band: '#ffffff', clock: 'live', zoom: 'fit',
-    fullbleed: true, glare: false, labels: false, autohide: true, caption: false,
+    status: 'light', band: APP_BG, clock: 'live', zoom: 'fit',
+    glare: false, labels: false, autohide: true, caption: false,
     cap: { eyebrow: 'Veesion Store', title: 'Live app demo', body: 'Click any line of this caption to edit it.\nThe text is saved in this browser.' },
   };
 
@@ -666,6 +665,10 @@ kbd {
     const s = { ...DEFAULTS, ...saved, cap: { ...DEFAULTS.cap, ...(saved.cap || {}) } };
     // Browsers that last showed the old app move to the new version
     if (s.url === PREVIOUS_URL) s.url = DEFAULT_URL;
+    // Older saves used a white screen with dark status text: switch to the app's look
+    if ((saved.v || 0) < STATE_VERSION) { s.band = APP_BG; s.status = 'light'; }
+    delete s.fullbleed;
+    s.v = STATE_VERSION;
     s.history = [DEFAULT_URL, ...(s.history || []).filter(u => u !== DEFAULT_URL)].slice(0, 10);
     const q = new URLSearchParams(location.search);
     if (DEV[q.get('device')])  s.device  = q.get('device');
@@ -679,7 +682,6 @@ kbd {
     if (q.get('custom')) s.customBg = '#' + q.get('custom').replace(/^#/, '');
     if (q.has('status')) s.status = q.get('status') === 'light' ? 'light' : 'dark';
     if (q.get('band'))   s.band   = '#' + q.get('band').replace(/^#/, '');
-    if (q.has('full'))   s.fullbleed = q.get('full') !== '0';
     if (q.has('caption')) s.caption = q.get('caption') === '1';
     for (const k of ['eyebrow', 'title', 'body']) if (q.has(k)) s.cap[k] = q.get(k);
     if (!DEV[s.device])  s.device  = DEFAULTS.device;
@@ -745,7 +747,7 @@ kbd {
     v.setProperty('--or', (d.sr + pad) + 'px');
     v.setProperty('--bz', d.bz + 'px');
     v.setProperty('--ring', d.ring + 'px');
-    v.setProperty('--it', ins.t + 'px'); v.setProperty('--ib', ins.b + 'px');
+    v.setProperty('--it', ins.t + 'px'); v.setProperty('--ib', '0px');   // no home bar: the app runs to the bottom edge
     v.setProperty('--il', ins.l + 'px'); v.setProperty('--ir', ins.r + 'px');
     v.setProperty('--cutw', (d.cutw || 0) + 'px');
     v.setProperty('--m', col[1]);
@@ -818,7 +820,6 @@ kbd {
     body.style.setProperty('--custom-bg', S.customBg);
     body.classList.toggle('duo', S.duo);
     body.classList.toggle('glare-on', S.glare);
-    body.classList.toggle('fullbleed', S.fullbleed);
     body.classList.toggle('labels', S.labels);
     body.classList.toggle('caption-on', S.caption);
     body.classList.toggle('status-light', S.status === 'light');
@@ -973,9 +974,8 @@ kbd {
   function copyLink() {
     const q = new URLSearchParams({ device: S.device, color: S.color, orient: S.orient, url: S.url, bg: S.bg });
     if (S.bg === 'custom') q.set('custom', S.customBg.replace('#', ''));
-    if (S.status !== 'dark') q.set('status', S.status);
-    if (!S.fullbleed) q.set('full', '0');
-    if (S.band.toLowerCase() !== '#ffffff') q.set('band', S.band.replace('#', ''));
+    if (S.status !== 'light') q.set('status', S.status);
+    if (S.band.toLowerCase() !== APP_BG) q.set('band', S.band.replace('#', ''));
     if (S.duo) { q.set('duo', '1'); q.set('device2', S.device2); q.set('color2', S.color2); }
     if (S.caption) { q.set('caption', '1'); q.set('eyebrow', S.cap.eyebrow); q.set('title', S.cap.title); q.set('body', S.cap.body); }
     const link = location.href.split(/[?#]/)[0] + '?' + q.toString();
